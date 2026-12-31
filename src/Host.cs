@@ -17,6 +17,7 @@ namespace Sala
             // Launch directly, with no shell, preload hooks or inherited inspector options.
             start.EnvironmentVariables.Remove("NODE_OPTIONS");
             start.EnvironmentVariables.Remove("NODE_PATH");
+            start.EnvironmentVariables["SALA_TV_HOSTED"]="1";
             return start;
         }
         internal static Process Spawn(string dir,string runtime,Options settings) {

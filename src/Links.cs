@@ -8,7 +8,7 @@ namespace Sala
     // Standard per-user shortcuts. No service, registry edits, or elevated privileges.
     static class Links
     {
-        internal static readonly string Root=Discovery.Local(@"Programs\SalaTV");
+        internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\SalaTV");
         static string Shortcut(Environment.SpecialFolder folder) {
             var dir=Environment.GetFolderPath(folder,Environment.SpecialFolderOption.Create);
             if (string.IsNullOrEmpty(dir)) throw new IOException("Windows no encontró la carpeta de accesos directos.");

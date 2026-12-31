@@ -4,21 +4,20 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Reflection;
 using System.Text.RegularExpressions;
 
 namespace Sala
 {
-    // This is a compatibility check, not an authenticity check. The user reviews
-    // the source location and must trust the original package before installing.
+    // Load installed files or the allowlisted runtime inside the personal EXE.
     sealed class Package
     {
         internal static readonly string[] Runtime = (
             "ad-icon.cjs bridge.cjs capture.cjs choices.cjs engine.cjs host.cjs keys.mjs "+
-            "local-skip.cjs menu.cjs patterns.json playback-sleep.cjs power.cjs radio.json "+
+            "local-skip.cjs menu.cjs panel.cjs patterns.json playback-sleep.cjs power.cjs radio.json "+
             "read-menu.ps1 reader.cjs remote.cjs skip.cjs smart.cjs stream.cjs volume.cjs"
         ).Split(' ');
         const int MaxBytes = 8 * 1024 * 1024;
-        internal readonly string Source;
         internal readonly Dictionary<string, byte[]> Files =
             new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         internal readonly string Version, Origin;
@@ -26,11 +25,19 @@ namespace Sala
 
         internal static Package Read(string path) { return new Package(Path.GetFullPath(path)); }
 
-        Package(string path)
+        internal static Package Embedded(Assembly assembly) {
+            using(var input=assembly.GetManifestResourceStream("SalaTV.zip")) {
+                if(input==null) throw new InvalidDataException("Falta el puente integrado.");
+                return new Package(null,input);
+            }
+        }
+
+        Package(string path,Stream embedded=null)
         {
-            Source = path;
-            if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                ReadZip(path);
+            if (embedded!=null) ReadZip(embedded);
+            else if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) {
+                using (var file=File.OpenRead(path)) ReadZip(file);
+            }
             else {
                 var dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
                 foreach (string name in Runtime) {
@@ -44,7 +51,7 @@ namespace Sala
             foreach (string name in Runtime)
                 if (!Files.ContainsKey(name)) throw new InvalidDataException("Falta " + name + " en el paquete de Sala TV.");
             var main = Encoding.UTF8.GetString(Files["bridge.cjs"]);
-            Origin = Regex.Match(main, @"\b(?:origin|site|allowedOrigin)\s*[:=]\s*['""\x60](https://[a-z0-9-]+\.chatgpt\.site)/?['""\x60]", RegexOptions.IgnoreCase).Groups[1].Value;
+            Origin = Regex.Match(main, @"\b(?:origin|site|allowedOrigin)\s*[:=]\s*['""\x60](https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+chatgpt\.site)/?['""\x60]", RegexOptions.IgnoreCase).Groups[1].Value;
             Version = Regex.Match(main, @"\brelease['""]?\s*[:=]\s*['""](2\.10(?:\.1)?)['""]", RegexOptions.IgnoreCase).Groups[1].Value;
             if (Version == "" || Origin == "" || !main.Contains("38941"))
                 throw new InvalidDataException("Se requiere el puente Sala TV 2.10.1 con su sitio privado y puerto local originales.");
@@ -58,11 +65,11 @@ namespace Sala
             }
         }
 
-        void ReadZip(string path)
+        void ReadZip(Stream input)
         {
-            if (new FileInfo(path).Length > 16 * 1024 * 1024)
+            if (input.Length > 16 * 1024 * 1024)
                 throw new InvalidDataException("ZIP demasiado grande.");
-            using (var zip = ZipFile.OpenRead(path)) {
+            using (var zip = new ZipArchive(input,ZipArchiveMode.Read)) {
                 if (zip.Entries.Count > 256) throw new InvalidDataException("Demasiados archivos.");
                 string root = null;
                 var entries = new Dictionary<string,ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);

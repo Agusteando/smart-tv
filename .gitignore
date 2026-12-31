@@ -1,18 +1,18 @@
-# Never stage a private installation or a downloaded bridge.
+# Generated binaries, personal deployment data and build inputs stay private.
+/dist/
+/upload/
+/private/
+*.exe
 *.zip
 *.log
 *.lnk
 *.key
 *.pem
 *.env
-*.cjs
-*.mjs
-*.ps1
-*.json
+*.res
+*.pyc
+__pycache__/
 options.txt
 TVRemote/
 Sala-TV*/
-node.exe
-dist/*
-!dist/SalaTV-Setup.exe
-!dist/SHA256SUMS
+session22.*
