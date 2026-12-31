@@ -1,9 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
-
 using System.Linq;
-
 using System.Net;
 using System.Net.Sockets;
 
@@ -50,9 +48,6 @@ class Tests {
             string good=root+"/Sala-TV-Windows-2.10.1.zip";
             Zip(good,null);
             Check(Package.Read(good).Files.Count==p.Files.Count,"import a nested release ZIP");
-            var candidates=Discovery.Candidates(root,3).ToList();
-            Check(candidates.Contains(Path.GetFullPath(good)),"locate a release archive next to the installer");
-            Check(candidates.Contains(Path.GetFullPath(src)),"discover an extracted bridge under a generic folder");
             Check(Links.Managed(Path.Combine(Links.Root,"current")) && !Links.Managed(Links.Root+"-outside"),
                 "only use a direct child of the per-user program directory");
             Zip(root+"/bad.zip","../../escape.cjs");
@@ -69,12 +64,13 @@ class Tests {
             File.Delete(src+"/engine.cjs");
             Reject(()=>Package.Read(src),"reject a partial folder");
             string install=root+"/Installed Sala TV";
-            var one=Deployment.Install(install,Package.Read(good),node,node,new Options(true,true,true));
+            Action<string> stage=dir=>File.Copy(node,Path.Combine(dir,"node.exe"));
+            var one=Deployment.Install(install,Package.Read(good),node,new Options(true,true,true),stage);
             Check(Directory.Exists(one) && File.Exists(one+"/bridge.cjs") && File.Exists(one+"/node.exe"),"install local bridge and runtime");
             Check(File.Exists(one+"/SalaTV.exe"),"install the Windows host");
             Check(Options.Read(one).Args=="\"bridge.cjs\" --screen --skip-ads","preserve both opt-in flags");
             Check(Options.Read(one).Browser,"remember browser preference");
-            var two=Deployment.Install(install,p,node,node,new Options(false,false,false));
+            var two=Deployment.Install(install,p,node,new Options(false,false,false),stage);
             Check(one!=two && File.Exists(one+"/bridge.cjs"),"isolate updates and preserve previous installation");
             Check(Options.Read(two).Args=="\"bridge.cjs\"" && !Options.Read(two).Browser,"no implicit screen or skip permission");
             Check(new Options(true,false,false).Args=="\"bridge.cjs\" --screen","independent screen setting");
@@ -83,11 +79,6 @@ class Tests {
             Directory.Delete(src,true);
             File.Delete(node);
             Check(Package.Read(two).Origin==p.Origin && File.ReadAllText(two+"/node.exe")=="fixture","survive removal of original files");
-            Check(Discovery.Script("\"C:\\Program Files\\node.exe\" \"C:\\Sala TV\\bridge.cjs\" --screen")==@"C:\Sala TV\bridge.cjs","handle quoted scripts with spaces");
-            Check(Discovery.Script("node C:\\TV\\bridge.cjs --skip-ads")==@"C:\TV\bridge.cjs","handle simple paths");
-            Check(Discovery.Script("node C:\\TV\\not-bridge.cjs")==null,"ignore unrelated scripts");
-            Check(Discovery.Script("node .\\bridge.cjs")==null,"never guess relative working folders");
-            Check(Discovery.HasFlag("node bridge.cjs --screen --skip-ads","--screen") && !Discovery.HasFlag("node bridge.cjs --screen-x","--screen"),"match exact flags");
             var listener=new TcpListener(IPAddress.Loopback,0);
             listener.Start();
             int port=((IPEndPoint)listener.LocalEndpoint).Port;
@@ -105,7 +96,6 @@ class Tests {
             Check(File.ReadAllText(menu)=="original" && !File.Exists(startup),"restore old shortcuts after failed activation");
             Links.Transaction(menu,startup,delegate { File.WriteAllText(startup,"saved"); });
             Check(File.ReadAllText(startup)=="saved","keep verified shortcuts after successful activation");
-            Check(Discovery.IsBridge("node.exe \"bridge.cjs\" --screen"),"recognize relative launches");
             if(Environment.OSVersion.Platform==PlatformID.Win32NT) {
                 string stub=Path.Combine(root,"temporary.lnk");
                 string exe=System.Reflection.Assembly.GetExecutingAssembly().Location;

@@ -1,36 +1,36 @@
 # Sala TV for Windows
 
-[Download the Windows setup](https://github.com/Agusteando/smart-tv/raw/refs/heads/main/dist/SalaTV-Setup.exe) · [SHA-256](dist/SHA256SUMS)
+Open your personal **SalaTV.exe** once on the Windows PC already paired with your TV. It installs the bridge for the current account, starts it in the background, and opens the private Sala TV page. Windows runs the installed copy at sign-in. The installer has no setup wizard, source picker or permission questionnaire.
 
-Set up the existing Sala TV bridge once. Each time you sign in, Windows starts the local bridge in the background and can open your private Sala TV tab. The browser must be signed in to the correct account. Leave the tab open for the remote to work.
+The private executable includes all 21 bridge modules and a verified copy of Node.js for Windows x64. Keep your existing Android platform tools and pairing under `%LOCALAPPDATA%\TVRemote`. The hosted relay still needs a signed-in browser tab. Windows security warnings, browser permissions and account sign-in are controlled by the operating system and browser.
 
-## Install
+## Settings and maintenance
 
-1. On the Windows PC that already controls your TV, open **SalaTV-Setup.exe**. This build is unsigned. You can check the published SHA-256 or build it locally.
-2. Check the source path and the private site displayed in the Spanish setup window. Only use a trusted copy. If automatic discovery misses it, select **Buscar…** and choose your original ZIP, `Sala-TV.cmd` or `bridge.cjs`.
-3. Leave **Iniciar el puente al entrar en Windows** and the browser option checked. Review the two permissions for menu screenshots and local YouTube ad skipping. Select **Instalar**.
+- The first installation enables automatic startup, the browser tab, TV menu screenshots and local YouTube ad skipping. **Start → Sala TV Bridge** opens the optional controls. Changes to bridge permissions apply when the process next starts.
+- The installer writes a per-user copy under `%LOCALAPPDATA%\Programs\SalaTV`. The Start menu and Startup shortcuts are checked after writing. If activation fails, the previous shortcuts are restored. The launcher checks the loopback port before starting a child. An existing listener is left alone until sign-out.
+- Opening the downloaded installer again reuses a healthy installation of the same build. If a module is missing it creates a fresh copy and carries over the saved options. It never edits the original ZIP or TV pairing.
+- To remove, disable startup in settings, sign out and back in, remove **Sala TV Bridge.lnk** from `shell:Programs`, and delete `%LOCALAPPDATA%\Programs\SalaTV`. To troubleshoot, see `inicio.log` in that folder.
 
-If the old bridge is still running, setup leaves it alone. The new settings take effect the next time the installed bridge starts. Sign out and back in, then check that the Sala TV tab connects without running the old launcher. The bridge starts at interactive sign-in, so it cannot serve the signed-in browser before anyone logs in.
+## Private builds
 
-## What gets installed
+This public repository holds the installer and the bridge source with sample configuration. Keep the original ZIP, intermediate archives and personalized executable private. The executable contains the relay URL and TV address. The former generic installer has been retired.
 
-- Designed for 64-bit Windows 10/11 with .NET Framework 4.7.2 or later. Setup uses the current account and standard Windows Start menu and Startup shortcuts.
-- The public repository contains the Windows installer, host, build scripts and tests. Supply your existing private Sala TV 2.10.1 package locally. The importer also recognizes 2.10 with the same modules. The code checks compatibility. It cannot establish the authenticity of your original files.
-- Setup looks for a running bridge in the current Windows session, the installer folder, Downloads, Desktop, Documents and the local TVRemote folder. It can read a matching ZIP directly. It copies the runtime files to a dedicated folder under `%LOCALAPPDATA%\Programs\SalaTV`. The installer never uploads your bridge or configuration.
-- Keep the existing ADB installation and pairing data in place, including `%LOCALAPPDATA%\TVRemote`. The installed copy is independent of the original Downloads folder. Keep your original ZIP as a backup.
-- Setup shows which local Node.js executable it will copy. If needed, it downloads [Node.js 24.24.0 for Windows x64](https://nodejs.org/dist/v24.24.0/win-x64/node.exe) and verifies its [published SHA-256](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt). The private runtime is a snapshot. Reinstall from an updated trusted runtime to apply Node security updates.
-- Setup validates the script with Node before writing shortcuts. A failed launch restores the previous shortcut files. A busy loopback port prevents a second launch. The port check sends no commands and cannot establish that the TV itself is reachable.
+The following commands are for maintainers rebuilding the executable. Installation requires only the finished file. The build reads two validated settings from a trusted 2.10.1 backup. The runtime code comes from `bridge/`. The pinned Windows Node 24.24.0 binary and license are verified by SHA-256 and embedded at build time.
 
-## Manage or remove
+On a Windows build PC with .NET Framework 4.8 and Python 3, run
 
-Search for **Sala TV Bridge** in Start. Use **Abrir Sala TV** to reconnect. To disable automatic startup, clear the sign-in option and select **Guardar cambios**. Changes to permissions apply when the bridge next starts. Closing the settings window leaves the background bridge running.
+```bat
+build.cmd "C:\private\Sala-TV-Windows-2.10.1.zip" test
+```
 
-If startup fails, check that Windows allows the startup item, that your default browser has the correct session, and that another app is not using port 38941. **Ver instalación** opens the program folder containing `inicio.log`. The host records lifecycle events and error types there.
+On a Linux build host with Mono's 4.7.2 profile, Node 24 and Python 3, run
 
-To remove the installer-managed files, first turn off automatic startup, then sign out and back in. Remove **Sala TV Bridge.lnk** from `shell:Programs` and delete `%LOCALAPPDATA%\Programs\SalaTV`. The original manual launcher and TV pairing remain available.
+```sh
+sh tools/test-mono.sh /private/Sala-TV-Windows-2.10.1.zip
+```
 
-## Build and verify
+Both builds produce `dist/SalaTV.exe`. Build outputs are ignored by Git. For an offline build, prepopulate `dist/cache` with the pinned `node.exe` and `LICENSE` listed in `tools/bundle.py`.
 
-- Windows with .NET Framework 4.8 and Node on PATH — run `build.cmd test`. The Windows-only check creates and reads a temporary shortcut without registering it for startup.
-- Mono with the .NET 4.7.2 profile, Node and Python 3 — run `sh tools/test-mono.sh`.
-- The automated suite uses synthetic bridge files and a real Node process on an ephemeral loopback port. No television or account is required. A sign-in cycle on the target PC is the final end-to-end check.
+## Verification
+
+Tests cover nested relay hostnames, the required panel module, archive validation, options, repair, rollback, port contention, startup failures and the bridge protocol. The Linux smoke test uses the staged release, a temporary profile and an ADB stand-in on an isolated host with port 38941 free. It never operates a TV. The Windows suite also reads back a temporary Windows shortcut. Actual sign-in, browser authentication and TV connectivity depend on the target PC.
