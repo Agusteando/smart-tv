@@ -1,0 +1,18 @@
+# Never stage a private installation or a downloaded bridge.
+*.zip
+*.log
+*.lnk
+*.key
+*.pem
+*.env
+*.cjs
+*.mjs
+*.ps1
+*.json
+options.txt
+TVRemote/
+Sala-TV*/
+node.exe
+dist/*
+!dist/SalaTV-Setup.exe
+!dist/SHA256SUMS
